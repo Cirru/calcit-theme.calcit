@@ -81,7 +81,6 @@
           :schema $ quote Trait
         'comp-expr $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-expr (expr tailing? root? inline?)
-            assert "|expr in list" $ list? expr
             [] (effect-highlight root?)
               keyed->
                 {} (:class-name css-expr)
@@ -141,7 +140,6 @@
           :schema $ quote $ Fn (List calcit-theme.schema/CirruNode) Bool Bool Bool (-> respo.schema/Component) (:features :js-ffi :state)
         'comp-leaf $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-leaf (x head?)
-            assert "|string for leaf" $ string? x
             div
               {} (:class-name css-leaf)
                 :style $ theme/decorate-leaf x head?
@@ -167,11 +165,9 @@
           :schema $ quote String
         'effect-highlight $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defeffect effect-highlight (root?) (action el at?)
-            if
-              if (bool? root?) root? false
-              let
-                  *highlight $ ref $ assert-type None (Option HighlightElementHost)
-                if (= action :mount) (register-hover! el *highlight)
+            if root? $ let
+                *highlight $ ref $ assert-type None (Option HighlightElementHost)
+              if (= action :mount) (register-hover! el *highlight)
           :examples $ []
           :schema $ quote $ Fn Bool (-> respo.schema/Effect) (:features :js-ffi :state)
         'handle-active-event! $ %{} 'CodeEntry (:doc |)
@@ -303,7 +299,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors)
+            if (js-nullish? build-errors)
               do (clear-cache!) (remove-watch! *reel :changes)
                 add-watch! *reel :changes $ fn (_reel _prev) (render-app!) &unit
                 reset! *reel $ reel.typed/refresh updater @*reel schema/store
@@ -491,7 +487,7 @@
                     raise "|Expected Theme StoreData"
               decode-map-as data 'calcit-theme.types/StoreData
           :examples $ []
-          :schema $ quote $ Fn T (-> StoreData) (:generics T)
+          :schema $ quote $ Fn T (-> StoreData) (:generics T) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-map-and-store-roundtrip)
             :code $ quote $ let
                 legacy $ {}
