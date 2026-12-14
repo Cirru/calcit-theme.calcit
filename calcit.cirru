@@ -53,6 +53,10 @@
             calcit-theme.comp.expr :refer $ comp-expr render-expr
     'calcit-theme.comp.expr $ %{} 'FileEntry
       :defs $ {}
+        '*highlight $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defref *highlight None
+          :examples $ []
+          :schema $ quote $ Ref (Option HighlightElementHost) (:open :cache)
         'DomTokenListHost $ %{} 'CodeEntry
           :doc "|DOMTokenList operations used by the hover highlighter."
           :code $ quote $ deftrait DomTokenListHost
@@ -165,9 +169,7 @@
           :schema $ quote String
         'effect-highlight $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defeffect effect-highlight (root?) (action el at?)
-            if root? $ let
-                *highlight $ ref $ assert-type None (Option HighlightElementHost)
-              if (= action :mount) (register-hover! el *highlight)
+            if root? $ if (= action :mount) (register-hover! el *highlight)
           :examples $ []
           :schema $ quote $ Fn Bool (-> respo.schema/Effect) (:features :js-ffi :state)
         'handle-active-event! $ %{} 'CodeEntry (:doc |)
@@ -252,7 +254,7 @@
           :code $ quote $ defref *reel
             reel.typed/State :base schema/store :store schema/store :records ([]) :pointer None :stopped? false :display? false :merged? false
           :examples $ []
-          :schema $ quote $ Ref (reel.typed/State schema/Op calcit-theme.types/StoreData)
+          :schema $ quote $ Ref (reel.typed/State schema/Op calcit-theme.types/StoreData) (:open :cache)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (action)
             reset! *reel $ reel.typed/record-op updater @*reel action (generate-id!) (js-ffi.shared/now-ms)
@@ -267,9 +269,11 @@
                   get config/site :storage-key
                   , .unwrap
               when (raw .some?)
-                dispatch! $ schema/Op :hydrate-storage $ let
-                    stored $ parse-cirru-edn $ raw .unwrap
-                  calcit-theme.types/restore-store stored
+                match
+                  try-parse-cirru-edn-as (raw .unwrap) calcit-theme.types/PersistedStoreData
+                  (:ok parsed)
+                    dispatch! $ schema/Op :hydrate-storage $ calcit-theme.types/restore-store parsed
+                  (:err _msg) &unit
             render-app!
             add-watch! *reel :changes $ fn (_reel _prev) (render-app!) &unit
             listen-devtools! |a on-control!
@@ -304,11 +308,13 @@
                 add-watch! *reel :changes $ fn (_reel _prev) (render-app!) &unit
                 reset! *reel $ reel.typed/refresh updater @*reel schema/store
                 println "|Code updated."
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                (js-cast hud! (Fn String String (-> Unit)))
+                  , |ok~ |Ok
+              (js-cast hud! (Fn String JsObject (-> Unit)))
+                , |error build-errors
             , &unit
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'render-app! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-app! ()
             render-with! (mount-target)
@@ -468,33 +474,69 @@
             calcit.test :refer $ is=
     'calcit-theme.types $ %{} 'FileEntry
       :defs $ {}
+        'PersistedStoreData $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct PersistedStoreData
+            :states $ Map respo.schema/CoordKey EdnValue
+            :content String
+          :examples $ []
+          :schema $ quote StructDef
         'StoreData $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defstruct StoreData (:states Map) (:content String)
+          :code $ quote $ defstruct StoreData
+            :states $ Map respo.schema/CoordKey respo.schema/StateValue
+            :content String
           :examples $ []
           :schema $ quote StructDef
         'restore-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn restore-store (data)
-            if (struct? data)
-              struct-match data (StoreData checked checked)
-                _ other $ let
-                    wire-template $ parse-cirru-edn $ format-cirru-edn
-                      StoreData :states ({}) :content |
-                  if (struct? wire-template)
-                    if
-                      = (struct-definition other) (struct-definition wire-template)
-                      decode-map-as (&struct:to-map other) 'calcit-theme.types/StoreData
-                      raise "|Expected Theme StoreData"
-                    raise "|Expected Theme StoreData"
-              decode-map-as data 'calcit-theme.types/StoreData
+            match (try-struct->map data)
+              (:some fields)
+                struct-match data (StoreData checked checked)
+                  _ _other $ StoreData :states
+                    match (get fields :states)
+                      (:some raw-states)
+                        filter-map-kv
+                          decode-map-as raw-states $ Map Dynamic Dynamic
+                          fn (k v)
+                            hint-fn $ Fn Dynamic Dynamic
+                              -> $ MapEntryDecision respo.schema/CoordKey respo.schema/StateValue
+                              :features :erased-cache :js-ffi
+                              :open :decode
+                            MapEntryDecision :keep (decode-map-as k respo.schema/CoordKey) (respo.schema/state-value v)
+                      (:none) ({})
+                    , :content $ decode-map-as
+                      .unwrap $ get fields :content
+                      quote String
+              (:none)
+                let
+                    fields $ decode-map-as data $ Map Tag Dynamic
+                  StoreData :states
+                    match (get fields :states)
+                      (:some raw-states)
+                        filter-map-kv
+                          decode-map-as raw-states $ Map Dynamic Dynamic
+                          fn (k v)
+                            hint-fn $ Fn Dynamic Dynamic
+                              -> $ MapEntryDecision respo.schema/CoordKey respo.schema/StateValue
+                              :features :erased-cache :js-ffi
+                              :open :decode
+                            MapEntryDecision :keep (decode-map-as k respo.schema/CoordKey) (respo.schema/state-value v)
+                      (:none) ({})
+                    , :content $ decode-map-as
+                      .unwrap $ get fields :content
+                      quote String
           :examples $ []
-          :schema $ quote $ Fn T (-> StoreData) (:generics T) (:open :decode)
+          :schema $ quote $ Fn T (-> StoreData) (:generics T) (:features :erased-cache :js-ffi) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-map-and-store-roundtrip)
             :code $ quote $ let
                 legacy $ {}
                   :states $ {}
                   :content "|saved 🐈"
                 store $ restore-store legacy
-                restored $ restore-store $ parse-cirru-edn (format-cirru-edn store)
+                persisted $ PersistedStoreData :states ({}) :content $ :content store
+                restored $ match
+                  try-parse-cirru-edn-as (format-cirru-edn persisted) PersistedStoreData
+                  (:ok parsed) (restore-store parsed)
+                  (:err msg) (raise msg)
                 bad? $ ref false
               assert= (:content store) "|saved 🐈"
               assert= store restored
@@ -509,19 +551,18 @@
               assert= @bad? true
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns calcit-theme.types
+          :require $ respo.schema :as respo.schema
     'calcit-theme.updater $ %{} 'FileEntry
       :defs $ {} $ 'updater
         %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:set-viewer-content cursor content)
-                assoc store :states $ decode-map-as
-                  update-state-tree (:states store) cursor $ {} $ :content content
-                  , Map
+                assoc store :states $ update-state-map (:states store) cursor $ {} (:content content)
               (:content content) (assoc store :content content)
               (:hydrate-storage stored) stored
           :examples $ []
           :schema $ quote $ Fn calcit-theme.types/StoreData calcit-theme.schema/Op String Number (-> calcit-theme.types/StoreData)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns calcit-theme.updater
-          :require $ respo.cursor :refer $ update-state-tree
+          :require $ respo.cursor :refer $ update-state-map
