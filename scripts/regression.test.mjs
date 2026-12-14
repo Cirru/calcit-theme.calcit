@@ -19,9 +19,12 @@ const field = (v, k) => clt.option_$o_unwrap(clt.get(v, k));
 const effectParams = target => clt._$n__PCT__$M_(EffectParams,
   clt.newTag('action'), t.mount, clt.newTag('target'), target, clt.newTag('at-place?'), true);
 const respoEvent = event => clt._$n__PCT__$M_(RespoEvent,
-  ...RespoEvent.fields.flatMap(tag => [tag,
-    tag.value === 'type' ? clt.newTag('mousedown')
-      : tag.value === 'event' || tag.value === 'original-event' ? event : null]));
+  ...RespoEvent.fields.flatMap(tag => {
+    const name = typeof tag === 'string' ? tag : tag.value;
+    return [clt.newTag(name),
+      name === 'type' ? clt.newTag('mousedown')
+        : name === 'event' || name === 'original-event' ? event : null];
+  }));
 
 test('public renderer handles nested expressions and empty expressions', () => {
   const html = make_string(render_expr(list('defn', 'main!', list(), list('println', '|hello'))));
@@ -60,7 +63,7 @@ test('public renderer handles nested expressions and empty expressions', () => {
 test('typed state and content operations preserve one state tree', () => {
   const next = updater(store, clt._PCT__$o__$o_(Op, t['set-viewer-content'], list(t.viewer), 'state'), 'state', 1);
   assert.equal(field(field(field(field(next, t.states), t.viewer), t.data), t.content), 'state');
-  assert.equal(clt.contains_$q_(field(next, t.states), t.states), false);
+  assert.equal(clt.option_$o_some_$q_(clt.get(field(next, t.states), t.states)), false);
   const content = updater(next, clt._PCT__$o__$o_(Op, t.content, 'source'), 'content', 2);
   assert.equal(field(content, t.content), 'source');
   assert.equal(clt._$e_(field(content, t.states), field(next, t.states)), true);
