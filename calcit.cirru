@@ -25,7 +25,7 @@
                   , None
           :examples $ []
           :schema $ quote $ Fn (reel.typed/State calcit-theme.schema/Op calcit-theme.types/StoreData)
-            Fn reel.typed/Control (-> Unit) (:features :state)
+            Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :features :state
         'css-body $ %{} 'CodeEntry (:doc |)
@@ -56,7 +56,7 @@
         '*highlight $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *highlight None
           :examples $ []
-          :schema $ quote $ Ref (Option HighlightElementHost) (:open :cache)
+          :schema $ quote $ Ref (Option HighlightElementHost)
         'DomTokenListHost $ %{} 'CodeEntry
           :doc "|DOMTokenList operations used by the hover highlighter."
           :code $ quote $ deftrait DomTokenListHost
@@ -254,13 +254,14 @@
           :code $ quote $ defref *reel
             reel.typed/State :base schema/store :store schema/store :records ([]) :pointer None :stopped? false :display? false :merged? false
           :examples $ []
-          :schema $ quote $ Ref (reel.typed/State schema/Op calcit-theme.types/StoreData) (:open :cache)
+          :schema $ quote $ Ref (reel.typed/State schema/Op calcit-theme.types/StoreData)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (action)
             reset! *reel $ reel.typed/record-op updater @*reel action (generate-id!) (js-ffi.shared/now-ms)
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/Op (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
@@ -275,7 +276,6 @@
                     dispatch! $ schema/Op :hydrate-storage $ calcit-theme.types/restore-store parsed
                   (:err _msg) &unit
             render-app!
-            add-watch! *reel :changes $ fn (_reel _prev) (render-app!) &unit
             listen-devtools! |a on-control!
             browser/add-event-listener! |beforeunload $ fn (_event) (persist-storage!)
             repeat! 60 persist-storage!
@@ -290,9 +290,10 @@
         'on-control! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-control! (control)
             reset! *reel $ reel.typed/apply-control updater @*reel control
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn reel.typed/Control (-> Unit) (:features :state)
+          :schema $ quote $ Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
             browser/storage-set!
@@ -304,9 +305,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (clear-cache!) (remove-watch! *reel :changes)
-                add-watch! *reel :changes $ fn (_reel _prev) (render-app!) &unit
+              do (clear-cache!)
                 reset! *reel $ reel.typed/refresh updater @*reel schema/store
+                render-app!
                 println "|Code updated."
                 (js-cast hud! (Fn String String (-> Unit)))
                   , |ok~ |Ok
