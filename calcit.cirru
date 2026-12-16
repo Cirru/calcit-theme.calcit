@@ -36,11 +36,10 @@
           :schema $ quote String
         'slurp $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defmacro slurp (file)
-            read-file $ str file
+            quasiquote $ include-text ~file
           :examples $ []
           :schema $ quote $ Macro (Expr String)
             -> $ Expr String
-            :capabilities :fs-read
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns calcit-theme.comp.container
           :require
