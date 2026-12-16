@@ -1,7 +1,7 @@
 {
   "version": "0.6.13",
   "dependencies": {
-    "@calcit/procs": "0.63.0"
+    "@calcit/procs": "0.64.2"
   },
   "devDependencies": {
     "bottom-tip": "^0.1.5",
