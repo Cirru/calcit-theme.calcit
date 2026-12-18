@@ -89,13 +89,13 @@
                 {} (:class-name css-expr)
                   :style $ theme/decorate-expr tailing? inline? root?
                   :on-mousedown $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn *dispatch-op $ -> Unit
                       -> Unit
                       :features :js-ffi
                     handle-active-event! e true
                   :on-mouseup $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn *dispatch-op $ -> Unit
                       -> Unit
                       :features :js-ffi
@@ -105,7 +105,7 @@
                     xs expr
                     idx 0
                     prev-kind :leaf
-                  hint-fn $ Fn (List respo.schema/ChildPair) (List calcit-theme.schema/CirruNode) Number Tag $ -> (List respo.schema/ChildPair)
+                  fn-type $ Fn (List respo.schema/ChildPair) (List calcit-theme.schema/CirruNode) Number Tag $ -> (List respo.schema/ChildPair)
                   match (destruct-list xs)
                     (:none) acc
                     (:some head tail)
@@ -367,7 +367,7 @@
                     List calcit-theme.schema/CirruNode
                   , :accepted
                 fn (_error)
-                  hint-fn $ Fn String $ -> Tag
+                  fn-type $ Fn String $ -> Tag
                   , :rejected
               , &unit
         'Op $ %{} 'CodeEntry (:doc |)
@@ -497,7 +497,7 @@
                         filter-map-kv
                           decode-map-as raw-states $ Map Dynamic Dynamic
                           fn (k v)
-                            hint-fn $ Fn Dynamic Dynamic
+                            fn-type $ Fn Dynamic Dynamic
                               -> $ MapEntryDecision respo.schema/CoordKey respo.schema/StateValue
                               :features :erased-cache :js-ffi
                               :open :decode
@@ -515,7 +515,7 @@
                         filter-map-kv
                           decode-map-as raw-states $ Map Dynamic Dynamic
                           fn (k v)
-                            hint-fn $ Fn Dynamic Dynamic
+                            fn-type $ Fn Dynamic Dynamic
                               -> $ MapEntryDecision respo.schema/CoordKey respo.schema/StateValue
                               :features :erased-cache :js-ffi
                               :open :decode
