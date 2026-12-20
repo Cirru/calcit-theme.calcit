@@ -89,7 +89,19 @@ test('the five Theme browser APIs remain available in the aligned FFI release', 
       clear: () => { saved.clear(); },
     };
     globalThis.document = { querySelector: selector => selector === '.app' ? mount : null };
-    globalThis.window = { localStorage: globalThis.localStorage, addEventListener: (name, callback) => { registered = { name, callback }; } };
+    globalThis.window = {
+      innerWidth: 1024,
+      innerHeight: 768,
+      devicePixelRatio: 1,
+      document: globalThis.document,
+      localStorage: globalThis.localStorage,
+      onbeforeunload: () => undefined,
+      matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
+      addEventListener: (name, callback) => { registered = { name, callback }; },
+      removeEventListener: () => undefined,
+      postMessage: () => undefined,
+      open: () => null,
+    };
     globalThis.setTimeout = (callback, delay) => { scheduled = { callback, delay }; return 1; };
     browser.storage_set_$x_('theme', 'source');
     assert.equal(clt.option_$o_unwrap(browser.storage_get('theme')), 'source');
